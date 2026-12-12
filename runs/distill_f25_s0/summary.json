@@ -1,0 +1,9 @@
+{
+  "name": "distill_f25_s0",
+  "val_acc": 0.6284,
+  "val_loss": 1.1059164245605468,
+  "params": 3583306,
+  "train_time_min": 3.46,
+  "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+  "epochs": 50
+}

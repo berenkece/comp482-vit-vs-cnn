@@ -1,0 +1,9 @@
+{
+  "name": "vit_f25_s0",
+  "val_acc": 0.6234,
+  "val_loss": 1.097077001953125,
+  "params": 3583306,
+  "train_time_min": 2.94,
+  "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+  "epochs": 50
+}

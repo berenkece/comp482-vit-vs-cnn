@@ -1,0 +1,9 @@
+.venv/
+data/
+runs_debug/
+checkpoints/
+__pycache__/
+# model agirliklari buyuk -> Drive
+*.pt
+# kisisel deneme resimleri
+runs/predictions.png

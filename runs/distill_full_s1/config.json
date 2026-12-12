@@ -1,0 +1,15 @@
+{
+  "model": "vit",
+  "model_kwargs": {},
+  "fraction": 1.0,
+  "aug": "standard",
+  "seed": 1,
+  "epochs": 50,
+  "batch_size": 128,
+  "lr": 0.001,
+  "weight_decay": 0.05,
+  "warmup_epochs": 5,
+  "grad_clip": 1.0,
+  "teacher": "resnet_full_s1",
+  "name": "distill_full_s1"
+}

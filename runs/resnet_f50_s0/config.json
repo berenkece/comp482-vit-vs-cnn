@@ -1,0 +1,15 @@
+{
+  "model": "resnet",
+  "model_kwargs": {},
+  "fraction": 0.5,
+  "aug": "standard",
+  "seed": 0,
+  "epochs": 50,
+  "batch_size": 128,
+  "lr": 0.001,
+  "weight_decay": 0.05,
+  "warmup_epochs": 5,
+  "grad_clip": 1.0,
+  "teacher": null,
+  "name": "resnet_f50_s0"
+}

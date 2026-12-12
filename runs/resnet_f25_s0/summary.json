@@ -1,0 +1,9 @@
+{
+  "name": "resnet_f25_s0",
+  "val_acc": 0.7958,
+  "val_loss": 0.7513776184082032,
+  "params": 3539566,
+  "train_time_min": 1.95,
+  "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+  "epochs": 50
+}
