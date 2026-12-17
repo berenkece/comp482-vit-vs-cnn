@@ -29,9 +29,14 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 import src  # noqa: F401  (UTF-8 konsol)
 
-# Renk modele bağlı, sırası sabit (dataviz paleti: ilk 3 slot her çift için renk körlüğü testinden geçiyor)
-COL = {"vit": "#257de0", "resnet": "#f47230", "distill": "#00b894"}
-LABEL = {"vit": "ViT (scratch)", "resnet": "ResNet-18", "distill": "ViT + distillation"}
+# Renk ve isim modele bağlı, bütün projede aynı: Beren'in robustness/Grad-CAM grafikleriyle
+# (matplotlib varsayılanları) eşleşsin diye ResNet = mavi, ViT = turuncu, distillation = yeşil.
+COL = {"resnet": "#1f77b4", "vit": "#ff7f0e", "distill": "#2ca02c", "soft": "#9467bd"}
+LABEL = {"resnet": "ResNet", "vit": "ViT", "distill": "ViT + hard distill.", "soft": "ViT + soft distill."}
+DIST_KINDS = ("distill", "soft")      # hard (DeiT, Grup A) ve soft (Hinton, Grup C) distillation
+# Grup A (ana karşılaştırma, data efficiency, distillation) yerel RTX 3060'ta; Grup B (ablation,
+# augmentation) + kendi referans ViT/ResNet'i Colab T4'te koştu. Her grup kendi referansıyla kıyaslanır.
+RUN_DIRS = {"runs": "RTX 3060 (Grup A)", "runs_colab": "Colab T4 (Grup B)"}
 TEXT, MUTED, GRID = "#191919", "#666666", "#e6e6e6"
 FRACS = [0.10, 0.25, 0.50, 1.0]
 
@@ -44,7 +49,7 @@ plt.rcParams.update({
 
 
 # ------------------------------------------------------------------ veri toplama
-def load_runs(runs_dir, split):
+def load_runs(split):
     test = {}
     if split == "test":
         f = ROOT / "results" / "test_results.csv"
@@ -52,19 +57,23 @@ def load_runs(runs_dir, split):
             sys.exit("results/test_results.csv yok — önce scripts/evaluate_test.py çalıştır")
         test = {r["name"]: float(r["test_acc"]) for r in csv.DictReader(open(f))}
     runs = []
-    for d in sorted(Path(runs_dir).iterdir()):
-        if not (d / "summary.json").exists():
+    for src_dir in RUN_DIRS:
+        if not (ROOT / src_dir).exists():
             continue
-        cfg = json.loads((d / "config.json").read_text())
-        summ = json.loads((d / "summary.json").read_text())
-        acc = test.get(d.name) if split == "test" else summ["val_acc"]
-        if acc is None:
-            continue
-        log = list(csv.DictReader(open(d / "log.csv")))
-        kind = ("distill" if cfg.get("teacher") else
-                "ablation" if cfg.get("model_kwargs") else
-                "aug" if cfg.get("aug", "standard") != "standard" else "base")
-        runs.append(dict(name=d.name, cfg=cfg, acc=acc, kind=kind, log=log, summ=summ))
+        for d in sorted((ROOT / src_dir).iterdir()):
+            if not (d / "summary.json").exists():
+                continue
+            cfg = json.loads((d / "config.json").read_text())
+            summ = json.loads((d / "summary.json").read_text())
+            acc = test.get(f"{src_dir}/{d.name}") if split == "test" else summ["val_acc"]
+            if acc is None:
+                continue
+            log = list(csv.DictReader(open(d / "log.csv")))
+            kind = ("soft" if cfg.get("teacher") and cfg.get("distill") == "soft" else
+                    "distill" if cfg.get("teacher") else
+                    "ablation" if cfg.get("model_kwargs") else
+                    "aug" if cfg.get("aug", "standard") != "standard" else "base")
+            runs.append(dict(name=d.name, src=src_dir, cfg=cfg, acc=acc, kind=kind, log=log, summ=summ))
     return runs
 
 
@@ -129,12 +138,12 @@ def series_by_fraction(rs):
     return xs, [stats([r["acc"] for r in g[f]]) for f in xs]
 
 
-def plot_data_efficiency(base, distill, out):
+def plot_data_efficiency(base, dist, out):
     fig, ax = plt.subplots(figsize=(5.2, 3.6))
     drawn = False
     for key, rs in (("resnet", [r for r in base if r["cfg"]["model"] == "resnet"]),
                     ("vit", [r for r in base if r["cfg"]["model"] == "vit"]),
-                    ("distill", distill)):
+                    *((k, dist[k]) for k in DIST_KINDS)):
         xs, st = series_by_fraction(rs)
         if not xs:
             continue
@@ -143,8 +152,6 @@ def plot_data_efficiency(base, distill, out):
         sd = [s[1] for s in st]
         ax.errorbar([x * 100 for x in xs], mu, yerr=sd, color=COL[key], marker="o", capsize=3,
                     label=LABEL[key])
-        ax.annotate(LABEL[key], (xs[-1] * 100, mu[-1]), xytext=(6, 0), textcoords="offset points",
-                    color=TEXT, fontsize=8, va="center")
     if not drawn:
         return plt.close(fig)
     ax.set_xscale("log")
@@ -168,24 +175,36 @@ def distill_gains(base, distill):
 
 
 def plot_distill_gain(gains, out):
-    if not gains:
+    """gains: {"distill": {oran: [kazançlar]}, "soft": {...}} — her tür için aynı-seed farkları."""
+    kinds = [k for k in DIST_KINDS if gains.get(k)]
+    if not kinds:
         return
-    xs = [f for f in FRACS if f in gains]
-    st = [stats(gains[f]) for f in xs]
-    fig, ax = plt.subplots(figsize=(5.2, 3.4))
-    pos = np.arange(len(xs))
-    ax.bar(pos, [s[0] for s in st], yerr=[s[1] for s in st], width=0.55, color=COL["distill"],
-           capsize=3, edgecolor="white", linewidth=2)
+    xs = [f for f in FRACS if any(f in gains[k] for k in kinds)]
+    fig, ax = plt.subplots(figsize=(5.6, 3.6))
+    w = 0.8 / len(kinds)
+    tips = [0.0]
+    for i, k in enumerate(kinds):
+        for j, f in enumerate(xs):
+            if f not in gains[k]:
+                continue
+            m, sd, n = stats(gains[k][f])
+            x = j + (i - (len(kinds) - 1) / 2) * w
+            ax.bar(x, m, yerr=sd, width=w, color=COL[k], capsize=3, edgecolor="white", linewidth=2,
+                   label=LABEL[k] if j == next(jj for jj, ff in enumerate(xs) if ff in gains[k]) else None)
+            up = m >= 0
+            tip = m + sd if up else m - sd                  # etiket hata çubuğunun ucunun ötesinde dursun
+            tips.append(tip)
+            ax.annotate(f"{m:+.1f}", (x, tip), xytext=(0, 3 if up else -3), textcoords="offset points",
+                        ha="center", va="bottom" if up else "top", fontsize=8, color=TEXT)
     ax.axhline(0, color=MUTED, linewidth=1)
-    for p, s in zip(pos, st):
-        ax.annotate(f"{s[0]:+.2f}" + (f"\n(n={s[2]})" if s[2] > 1 else ""), (p, s[0]),
-                    xytext=(0, 4 if s[0] >= 0 else -4), textcoords="offset points",
-                    ha="center", va="bottom" if s[0] >= 0 else "top", fontsize=8, color=TEXT)
-    ax.set_xticks(pos, [f"{int(f * 100)}%" for f in xs])
-    ax.set(xlabel="fraction of training data", ylabel="accuracy gain (pp)")
+    lo, hi = min(tips), max(tips)
+    ax.set_ylim(lo - 0.15 * (hi - lo) - 0.5, hi + 0.15 * (hi - lo) + 0.5)
+    ax.set_xticks(range(len(xs)), [f"{int(f * 100)}%" for f in xs])
+    ax.set(xlabel="fraction of training data", ylabel="accuracy gain over ViT (pp)")
     ax.grid(axis="x", visible=False)
-    ax.set_title("Hypothesis: gain from ResNet-18 teacher\n(ViT + distillation − ViT, same seed)",
-                 color=TEXT, fontsize=10)
+    ax.legend(fontsize=8, loc="upper right")
+    ax.set_title("Gain from ResNet teacher (same seed; mean ± std over 3 seeds at 10%/100%)",
+                 color=TEXT, fontsize=9)
     save(fig, out, "distill_gain")
 
 
@@ -249,24 +268,29 @@ def plot_augmentation(base, aug, out):
 
 
 # ------------------------------------------------------------------ tablolar
-def write_tables(runs, base, distill, gains, abl_rows, aug_vals, out, split):
+def write_tables(runs, base, dist, gains, abl_rows, aug_vals, out, split):
     L = [f"# Sonuçlar ({split} accuracy, %)\n"]
     L.append("## Ana karşılaştırma ve data efficiency\n")
-    L.append("| Veri | ViT | ResNet-18 | ViT + distillation |\n|---|---|---|---|")
+    L.append(f"| Veri | {LABEL['vit']} | {LABEL['resnet']} | {LABEL['distill']} | {LABEL['soft']} |\n|---|---|---|---|---|")
     for f in FRACS:
         cell = lambda rs: fmt([r["acc"] for r in rs]) if rs else "—"
         v = [r for r in base if r["cfg"]["model"] == "vit" and r["cfg"]["fraction"] == f]
         rn = [r for r in base if r["cfg"]["model"] == "resnet" and r["cfg"]["fraction"] == f]
-        d = [r for r in distill if r["cfg"]["fraction"] == f]
-        if v or rn or d:
-            L.append(f"| {int(f * 100)}% | {cell(v)} | {cell(rn)} | {cell(d)} |")
-    if gains:
-        L.append("\n## Distillation kazancı (pp, aynı seed eşleştirmesiyle)\n")
-        L.append("| Veri | Kazanç |\n|---|---|")
+        d = [r for r in dist["distill"] if r["cfg"]["fraction"] == f]
+        sf = [r for r in dist["soft"] if r["cfg"]["fraction"] == f]
+        if v or rn or d or sf:
+            L.append(f"| {int(f * 100)}% | {cell(v)} | {cell(rn)} | {cell(d)} | {cell(sf)} |")
+    if any(gains.values()):
+        L.append("\n## Distillation kazancı (pp, ViT'e göre, aynı seed eşleştirmesiyle)\n")
+        L.append(f"| Veri | {LABEL['distill']} | {LABEL['soft']} |\n|---|---|---|")
+        def gcell(g, f):
+            if f not in g:
+                return "—"
+            m, sd, n = stats(g[f])
+            return f"{m:+.2f}" + (f" ± {sd:.2f} (n={n})" if n > 1 else " (n=1)")
         for f in FRACS:
-            if f in gains:
-                m, s, n = stats(gains[f])
-                L.append(f"| {int(f * 100)}% | {m:+.2f}" + (f" ± {s:.2f} (n={n})" if n > 1 else " (n=1)") + " |")
+            if any(f in gains[k] for k in DIST_KINDS):
+                L.append(f"| {int(f * 100)}% | {gcell(gains['distill'], f)} | {gcell(gains['soft'], f)} |")
     if abl_rows:
         L.append("\n## ViT ablation'ları (100% veri, seed 0)\n")
         L.append("| Varyant | Accuracy | Fark |\n|---|---|---|")
@@ -279,10 +303,12 @@ def write_tables(runs, base, distill, gains, abl_rows, aug_vals, out, split):
             L.append(f"| {LABEL[m]} | " + " | ".join(
                 f"{aug_vals[(m, lv)]:.2f}" if (m, lv) in aug_vals else "—" for lv in ("none", "standard", "strong")) + " |")
     L.append("\n## Bütün koşular\n")
-    L.append("| Koşu | Accuracy | Parametre | Eğitim süresi (dk) | GPU |\n|---|---|---|---|---|")
+    L.append("Eğitim süreleri sadece aynı GPU'daki koşular arasında karşılaştırılabilir.\n")
+    L.append("| Klasör | Koşu | Accuracy | Parametre | Eğitim süresi (dk) | GPU |\n|---|---|---|---|---|---|")
     for r in runs:
         s = r["summ"]
-        L.append(f"| {r['name']} | {r['acc'] * 100:.2f} | {s['params'] / 1e6:.2f}M | {s['train_time_min']:.1f} | {s['gpu']} |")
+        L.append(f"| {r['src']} | {r['name']} | {r['acc'] * 100:.2f} | {s['params'] / 1e6:.2f}M | "
+                 f"{s['train_time_min']:.1f} | {s['gpu']} |")
     (out / "tables.md").write_text("\n".join(L) + "\n", encoding="utf-8")
     print("  tables.md")
 
@@ -290,25 +316,27 @@ def write_tables(runs, base, distill, gains, abl_rows, aug_vals, out, split):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--split", choices=["val", "test"], default="val")
-    ap.add_argument("--runs", default=str(ROOT / "runs"))
     args = ap.parse_args()
 
-    runs = load_runs(args.runs, args.split)
+    runs = load_runs(args.split)
     out = ROOT / "results" / args.split
     out.mkdir(parents=True, exist_ok=True)
-    base = [r for r in runs if r["kind"] == "base"]
-    distill = [r for r in runs if r["kind"] == "distill"]
+    pick = lambda kind, src: [r for r in runs if r["kind"] == kind and r["src"] == src]
+    base_a = pick("base", "runs")          # Grup A: RTX 3060
+    base_b = pick("base", "runs_colab")    # Grup B'nin referansı: aynı Colab T4'te eğitilmiş ViT/ResNet
+    dist = {k: pick(k, "runs") for k in DIST_KINDS}
     abl = [r for r in runs if r["kind"] == "ablation"]
     aug = [r for r in runs if r["kind"] == "aug"]
-    print(f"{len(runs)} bitmiş koşu bulundu ({args.split}). Çıktılar: {out}")
+    print(f"{len(runs)} bitmiş koşu bulundu ({args.split}): "
+          + ", ".join(f"{d} {sum(r['src'] == d for r in runs)}" for d in RUN_DIRS) + f". Çıktılar: {out}")
 
-    plot_learning_curves(base, out)
-    plot_data_efficiency(base, distill, out)
-    gains = distill_gains(base, distill)
+    plot_learning_curves(base_a, out)
+    plot_data_efficiency(base_a, dist, out)
+    gains = {k: distill_gains(base_a, dist[k]) for k in DIST_KINDS}
     plot_distill_gain(gains, out)
-    abl_rows = plot_ablations(base, abl, out)
-    aug_vals = plot_augmentation(base, aug, out)
-    write_tables(runs, base, distill, gains, abl_rows, aug_vals, out, args.split)
+    abl_rows = plot_ablations(base_b, abl, out)
+    aug_vals = plot_augmentation(base_b, aug, out)
+    write_tables(runs, base_a, dist, gains, abl_rows, aug_vals, out, args.split)
 
 
 if __name__ == "__main__":

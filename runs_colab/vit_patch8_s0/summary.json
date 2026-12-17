@@ -1,0 +1,9 @@
+{
+  "name": "vit_patch8_s0",
+  "val_acc": 0.741,
+  "val_loss": 0.8430353942871094,
+  "params": 3601738,
+  "train_time_min": 9.93,
+  "gpu": "Tesla T4",
+  "epochs": 50
+}

@@ -1,5 +1,5 @@
 """Veri yükleyicinin çalıştığını kontrol eder: python scripts/check_data.py
-Çıktı olarak runs/aug_examples.png kaydeder (üst satır: orijinal, alt satırlar: augmentation)."""
+Çıktı olarak figures/aug_examples.png kaydeder (üst satır: orijinal, alt satırlar: augmentation)."""
 import sys
 import time
 from pathlib import Path
@@ -43,7 +43,7 @@ def main():
         dl = get_loaders(fraction=0.10, aug=aug)[0]
         img = dl._augment(dl.x[:8]) if aug != "none" else dl.x[:8]
         rows.append(img.float() / 255)
-    out_png = ROOT / "runs" / "aug_examples.png"
+    out_png = ROOT / "figures" / "aug_examples.png"
     out_png.parent.mkdir(exist_ok=True)
     save_image(torch.cat(rows), out_png, nrow=8, padding=2)
     print("Sınıflar:", [CLASSES[i] for i in dl.y[:8].tolist()])

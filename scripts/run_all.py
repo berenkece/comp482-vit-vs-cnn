@@ -3,11 +3,13 @@ Bütün deneylerin listesi ve sırayla çalıştırıcısı.
 
     python scripts/run_all.py --group A          # A grubunu çalıştır (biteni atlar, yarım kalanı sürdürür)
     python scripts/run_all.py --group B
+    python scripts/run_all.py --group C          # soft distillation
     python scripts/run_all.py --status           # hangi koşu bitti / yarım / başlamadı
     python scripts/run_all.py --only vit_full_s0 # tek bir koşu
 
 Grup A: ana karşılaştırma + data efficiency + distillation  (birbirine bağlı: öğretmenler buradan)
 Grup B: ablation'lar + augmentation                         (bağımsız)
+Grup C: soft distillation (A'daki ResNet öğretmenlerini kullanır)
 İstediğin an Ctrl+C ile durdurabilirsin; aynı komut kaldığı yerden devam eder.
 """
 import argparse
@@ -17,6 +19,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+import src  # noqa: F401,E402  (UTF-8 konsol)
 
 FRAC_NAME = {1.0: "full", 0.50: "f50", 0.25: "f25", 0.10: "f10"}
 
@@ -47,7 +50,15 @@ def experiments():
     for aug in ("none", "strong"):
         for m in ("vit", "resnet"):
             B.append(dict(name=f"{m}_aug{aug}_s0", model=m, aug=aug, seed=0))
-    return {"A": A, "B": B}
+
+    # --- C: soft distillation (hard'ın neden kazanç vermediğini anlamak için ek deney).
+    # Aynı öğretmenler, aynı seed'ler; tek fark kayıp fonksiyonu. Önce %10 (hipotezin iddiası), sonra %100.
+    C = []
+    for frac in (0.10, 1.0):
+        for s in (0, 1, 2):
+            C.append(dict(name=f"soft_{FRAC_NAME[frac]}_s{s}", model="vit", fraction=frac, seed=s,
+                          teacher=f"resnet_{FRAC_NAME[frac]}_s{s}", distill="soft"))
+    return {"A": A, "B": B, "C": C}
 
 
 def status(exps, runs_dir):
@@ -72,7 +83,7 @@ def status(exps, runs_dir):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--group", choices=["A", "B", "all"])
+    ap.add_argument("--group", choices=["A", "B", "C", "all"])
     ap.add_argument("--only", help="tek bir koşunun adı")
     ap.add_argument("--status", action="store_true")
     ap.add_argument("--epochs", type=int, help="(sadece debug) epoch sayısını değiştir")
@@ -89,7 +100,7 @@ def main():
         if not todo:
             sys.exit(f"böyle bir koşu yok: {args.only}")
     elif args.group:
-        todo = exps["A"] + exps["B"] if args.group == "all" else exps[args.group]
+        todo = exps["A"] + exps["B"] + exps["C"] if args.group == "all" else exps[args.group]
     else:
         ap.error("--group, --only ya da --status ver")
 

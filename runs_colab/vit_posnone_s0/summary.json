@@ -1,0 +1,9 @@
+{
+  "name": "vit_posnone_s0",
+  "val_acc": 0.7282,
+  "val_loss": 0.9949928894042969,
+  "params": 3570826,
+  "train_time_min": 15.5,
+  "gpu": "Tesla T4",
+  "epochs": 50
+}

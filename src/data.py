@@ -108,8 +108,8 @@ class GPULoader:
 def get_loaders(fraction=1.0, aug="standard", batch_size=128, device=None):
     device = device or ("cuda" if torch.cuda.is_available() else "cpu")
     s = load_splits()
-    train_raw = CIFAR10(DATA_DIR, train=True)
-    test_raw = CIFAR10(DATA_DIR, train=False)
+    train_raw = CIFAR10(DATA_DIR, train=True, download=True)
+    test_raw = CIFAR10(DATA_DIR, train=False, download=True)
 
     x_all = _to_tensor(train_raw.data, device)
     y_all = torch.tensor(train_raw.targets, device=device)

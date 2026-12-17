@@ -1,0 +1,9 @@
+{
+  "name": "soft_full_s1",
+  "val_acc": 0.8318,
+  "val_loss": 1.0121109680175782,
+  "params": 3583306,
+  "train_time_min": 15.88,
+  "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+  "epochs": 50
+}

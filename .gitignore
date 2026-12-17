@@ -6,5 +6,6 @@ __pycache__/
 # model agirliklari buyuk -> Drive
 *.pt
 # kisisel deneme resimleri
-runs/predictions.png
+figures/predictions.png
 *.pth
+*.zip

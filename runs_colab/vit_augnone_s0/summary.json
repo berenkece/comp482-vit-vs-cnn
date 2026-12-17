@@ -1,0 +1,9 @@
+{
+  "name": "vit_augnone_s0",
+  "val_acc": 0.7344,
+  "val_loss": 2.145458642578125,
+  "params": 3583306,
+  "train_time_min": 15.26,
+  "gpu": "Tesla T4",
+  "epochs": 50
+}

@@ -1,0 +1,9 @@
+{
+  "name": "resnet_augnone_s0",
+  "val_acc": 0.7968,
+  "val_loss": 1.2991497192382813,
+  "params": 3539566,
+  "train_time_min": 9.22,
+  "gpu": "Tesla T4",
+  "epochs": 50
+}

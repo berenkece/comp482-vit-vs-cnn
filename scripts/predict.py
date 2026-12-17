@@ -7,12 +7,13 @@ Kendi fotoğrafların (tek tek ya da bir klasör):
     python scripts/predict.py --folder benim_resimlerim
 Validation setinden rastgele 16 görüntü:
     python scripts/predict.py --n 16 --seed 5
-Başka koşular (runs/ altındaki isimler):
+Başka koşular (runs/ altındaki isimler; Colab koşuları için başına runs_colab/ yaz):
     python scripts/predict.py --runs resnet_f10_s0 vit_f10_s0 distill_f10_s0 --folder benim_resimlerim
+    python scripts/predict.py --runs runs_colab/vit_patch8_s0 runs_colab/vit_posnone_s0
 
 Fotoğraf önce ortadan kare kırpılır, sonra 32x32'ye küçültülür (CIFAR boyutu).
 Not: Test seti bilerek kullanılmıyor, o sadece en sondaki final değerlendirme için.
-Çıktı: runs/predictions.png  (validation'da yeşil = doğru, kırmızı = yanlış)
+Çıktı: figures/predictions.png  (validation'da yeşil = doğru, kırmızı = yanlış)
 """
 import argparse
 import sys
@@ -34,7 +35,7 @@ IMG_EXT = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 
 def short(run):
     """resnet_full_s0 -> ResNet, distill_f10_s1 -> Distill ..."""
-    head = run.split("_")[0]
+    head = Path(run).name.split("_")[0]
     return {"resnet": "ResNet", "vit": "ViT", "distill": "Distill"}.get(head, run)
 
 
@@ -81,7 +82,7 @@ def main():
     dev = "cuda" if torch.cuda.is_available() else "cpu"
     models = {}
     for run in args.runs:
-        path = ROOT / "runs" / run / "final.pt"
+        path = (ROOT / run if "/" in run else ROOT / "runs" / run) / "final.pt"
         if not path.exists():
             sys.exit(f"Bulunamadı: {path} (koşu bitmemiş olabilir)")
         models[run] = load_trained(path, dev)[0]
@@ -132,7 +133,7 @@ def main():
         for run, c in correct.items():
             print(f"{run}: {c}/{len(x_u8)} doğru")
 
-    out = ROOT / "runs" / "predictions.png"
+    out = ROOT / "figures" / "predictions.png"
     make_grid(x_u8, captions, colors, out)
     print(f"Kaydedildi: {out}")
 

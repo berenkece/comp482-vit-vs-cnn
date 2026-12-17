@@ -1,0 +1,9 @@
+{
+  "name": "vit_augstrong_s0",
+  "val_acc": 0.768,
+  "val_loss": 0.7289573181152343,
+  "params": 3583306,
+  "train_time_min": 16.98,
+  "gpu": "Tesla T4",
+  "epochs": 50
+}

@@ -1,0 +1,9 @@
+{
+  "name": "resnet_augstrong_s0",
+  "val_acc": 0.9152,
+  "val_loss": 0.37929878540039064,
+  "params": 3539566,
+  "train_time_min": 11.12,
+  "gpu": "Tesla T4",
+  "epochs": 50
+}

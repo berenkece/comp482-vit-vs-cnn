@@ -1,0 +1,9 @@
+{
+  "name": "vit_depth4_s0",
+  "val_acc": 0.7966,
+  "val_loss": 0.7523435546875,
+  "params": 1803850,
+  "train_time_min": 7.96,
+  "gpu": "Tesla T4",
+  "epochs": 50
+}

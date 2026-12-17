@@ -1,0 +1,9 @@
+{
+  "name": "vit_full_s0",
+  "val_acc": 0.8006,
+  "val_loss": 0.7965721740722657,
+  "params": 3583306,
+  "train_time_min": 15.24,
+  "gpu": "Tesla T4",
+  "epochs": 50
+}

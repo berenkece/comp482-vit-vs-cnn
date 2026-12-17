@@ -37,6 +37,8 @@ DEFAULTS = dict(
     model="vit", model_kwargs={}, fraction=1.0, aug="standard", seed=0,
     epochs=50, batch_size=128, lr=1e-3, weight_decay=0.05, warmup_epochs=5, grad_clip=1.0,
     teacher=None,          # distillation için: öğretmen koşusunun adı, ör. "resnet_f10_s0"
+    distill="hard",        # "hard": öğretmenin argmax'ı (DeiT) | "soft": öğretmenin olasılıkları (Hinton)
+    distill_tau=4.0,       # soft distillation sıcaklığı (temperature)
 )
 
 
@@ -182,10 +184,18 @@ def run(cfg, out_root=None, stop_after=None):
                 if mixing:
                     loss = lam * F.cross_entropy(logits, y_a) + (1 - lam) * F.cross_entropy(logits, y_b)
                 elif teacher is not None:
-                    # Hard distillation (DeiT): yarı gerçek etiket, yarı öğretmenin tahmin ettiği sınıf
                     with torch.no_grad():
-                        t_label = teacher(x).argmax(1)
-                    loss = 0.5 * F.cross_entropy(logits, y) + 0.5 * F.cross_entropy(logits, t_label)
+                        t_logits = teacher(x)
+                    if cfg["distill"] == "soft":
+                        # Soft distillation (Hinton 2015): öğretmenin T ile yumuşatılmış olasılık dağılımını
+                        # taklit et. KL(öğretmen || öğrenci); T² gradyan ölçeğini T'den bağımsız tutar.
+                        T = cfg["distill_tau"]
+                        kd = F.kl_div(F.log_softmax(logits.float() / T, dim=1),
+                                      F.softmax(t_logits.float() / T, dim=1), reduction="batchmean") * T * T
+                        loss = 0.5 * F.cross_entropy(logits, y) + 0.5 * kd
+                    else:
+                        # Hard distillation (DeiT): yarı gerçek etiket, yarı öğretmenin tahmin ettiği sınıf
+                        loss = 0.5 * F.cross_entropy(logits, y) + 0.5 * F.cross_entropy(logits, t_logits.argmax(1))
                 else:
                     loss = F.cross_entropy(logits, y)
 

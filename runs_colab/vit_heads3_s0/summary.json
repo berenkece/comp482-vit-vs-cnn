@@ -1,0 +1,9 @@
+{
+  "name": "vit_heads3_s0",
+  "val_acc": 0.7928,
+  "val_loss": 0.8591020263671875,
+  "params": 3583306,
+  "train_time_min": 13.85,
+  "gpu": "Tesla T4",
+  "epochs": 50
+}

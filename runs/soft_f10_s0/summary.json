@@ -1,0 +1,9 @@
+{
+  "name": "soft_f10_s0",
+  "val_acc": 0.6064,
+  "val_loss": 1.3245083435058593,
+  "params": 3583306,
+  "train_time_min": 1.64,
+  "gpu": "NVIDIA GeForce RTX 3060 Laptop GPU",
+  "epochs": 50
+}

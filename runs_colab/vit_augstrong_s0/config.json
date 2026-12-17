@@ -1,0 +1,15 @@
+{
+  "model": "vit",
+  "model_kwargs": {},
+  "fraction": 1.0,
+  "aug": "strong",
+  "seed": 0,
+  "epochs": 50,
+  "batch_size": 128,
+  "lr": 0.001,
+  "weight_decay": 0.05,
+  "warmup_epochs": 5,
+  "grad_clip": 1.0,
+  "teacher": null,
+  "name": "vit_augstrong_s0"
+}

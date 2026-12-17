@@ -1,0 +1,9 @@
+{
+  "name": "resnet_full_s0",
+  "val_acc": 0.9168,
+  "val_loss": 0.38633853912353516,
+  "params": 3539566,
+  "train_time_min": 9.59,
+  "gpu": "Tesla T4",
+  "epochs": 50
+}
